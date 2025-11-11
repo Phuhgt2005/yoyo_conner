@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>💳 Thu Ngân - YOYO CONNER</title>
+  <link rel="icon" href="logo.png">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <script src="/socket.io/socket.io.js"> </script>
+
+
+  <style>
+    :root {
+      --brand: #a0522d; /* nâu gạch */
+      --muted: #6c757d;
+      --bg: #fbf8f6;
+    }
+    body { background: var(--bg); font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial; }
+    .main-container { max-width: 900px; margin: 0 auto; padding: 12px; }
+    .brand-header { display:flex; gap:10px; align-items:center; justify-content:center; margin-bottom:10px; }
+    .brand-header img { width:40px; height:40px; object-fit:contain; border-radius:6px; }
+    .brand-title { color: var(--brand); font-weight:700; font-size:1.15rem; letter-spacing:0.5px; }
+    /* One-column mobile-first layout */
+    .list-card { margin-bottom:12px; }
+    #openOrdersList { max-height: 42vh; overflow:auto; padding:0; margin:0; }
+    .order-item { padding: 12px; border-radius:8px; margin-bottom:8px; background:white; display:flex; justify-content:space-between; align-items:center; box-shadow: 0 2px 6px rgba(0,0,0,0.06); border:1px solid rgba(0,0,0,0.04); }
+    .order-item .meta { color: var(--muted); font-size:0.88rem; }
+    .order-detail-card { background:white; border-radius:10px; padding:12px; box-shadow: 0 6px 18px rgba(0,0,0,0.06); }
+    .items-table { width:100%; border-collapse:collapse; font-size:0.95rem; }
+    .items-table td, .items-table th { padding:8px 6px; border-bottom:1px solid #f0f0f0; vertical-align:middle; }
+    .sticky-actions { position: sticky; bottom: 0; background: linear-gradient(180deg, transparent, rgba(255,255,255,0.6)); padding-top:8px; }
+    .big-btn { font-size:1.05rem; padding:0.8rem; border-radius:8px; }
+    .text-muted-sm { color:var(--muted); font-size:0.86rem; }
+    /* Responsive tweaks */
+    @media (min-width: 768px) {
+      .main-container { padding:20px; }
+      #openOrdersList { max-height: 60vh; }
+      .brand-header img { width:48px; height:48px; }
+      .brand-title { font-size:1.3rem; }
+    }
+  </style>
+</head>
+<body>
+  <div class="main-container">
+    <div class="brand-header">
+      <img src="logo.png" alt="YOYO CONNER logo">
+      <div class="brand-title">YOYO CONNER — Quản lý Thu Ngân</div>
+    </div>
+
+    <div class="list-card">
+      <div class="mb-2 d-flex justify-content-between align-items-center">
+        <div class="fw-bold" style="color:var(--brand)">Đơn hàng đang mở</div>
+        <div>
+          <input id="searchInput" class="form-control form-control-sm" placeholder="Tìm theo ID hoặc tên bàn" style="width:200px; display:inline-block;">
+          <button class="btn btn-sm" onclick="fetchOrders()" style="background:var(--brand); color:white; margin-left:6px;">🔄</button>
+        </div>
+      </div>
+      <ul id="openOrdersList" class="list-unstyled">
+        <li class="text-center text-muted-sm p-3">Đang tải...</li>
+      </ul>
+    </div>
+
+    <div id="selectedOrderSection" class="order-detail-card" style="display:none;">
+      <div class="d-flex justify-content-between align-items-start mb-2">
+        <div>
+          <h5 id="selectedOrderTitle" class="mb-0" style="color:var(--brand)"></h5>
+          <div id="selectedOrderMeta" class="text-muted-sm">—</div>
+        </div>
+        <div class="text-end">
+          <div id="orderUpdatedAt" class="text-muted-sm"></div>
+          <div id="orderTotalDisplay" class="fw-bold" style="font-size:1.1rem; color:#d14719"></div>
+        </div>
+      </div>
+
+      <div id="itemsContainer" class="mb-3">
+        <p class="text-muted-sm">Không có chi tiết nào.</p>
+      </div>
+
+      <div class="sticky-actions">
+        <div class="d-flex gap-2">
+          <button id="payBtn" class="btn big-btn flex-fill" style="background:var(--brand); color:white;" onclick="markPaid()" disabled>💰 Thanh toán</button>
+          <button id="cancelOrderBtn" class="btn big-btn flex-fill btn-outline-danger" 
+        onclick="deleteOrder(selectedOrderId)" 
+        disabled 
+        style="background:#fff; border:1px solid #e76b4a; color:#e76b4a;">🗑️ Hủy đơn</button>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script>
+    const socket = io();
+    let allOrders = [];
+    let selectedOrderId = null;
+
+    async function fetchOrders() {
+      try {
+        const res = await fetch('/orders');
+        if (!res.ok) throw new Error('Lỗi khi tải danh sách đơn');
+        allOrders = await res.json();
+        renderOpenOrders();
+      } catch (err) {
+        console.error(err);
+        const list = document.getElementById('openOrdersList');
+        list.innerHTML = '<li class="text-center text-muted-sm p-3">Không thể tải danh sách đơn hàng.</li>';
+      }
+    }
+
+    function renderOpenOrders() {
+  const list = document.getElementById('openOrdersList');
+  const query = document.getElementById('searchInput').value.trim().toLowerCase();
+  const openOrders = allOrders.filter(o => o.status !== 'Đã thanh toán');
+  const filtered = openOrders.filter(o =>
+    !query ||
+    (o.id && o.id.toLowerCase().includes(query)) ||
+    (o.tableName && o.tableName.toLowerCase().includes(query))
+  );
+
+  if (filtered.length === 0) {
+    list.innerHTML = `
+      <li class="text-center text-muted p-3" style="font-size:0.9rem">
+        Không có đơn hàng mở.
+      </li>`;
+    return;
+  }
+
+  // 🔹 Chia nhóm "Bàn" và "Mang đi"
+  const tableOrders = filtered.filter(o => o.tableName.toLowerCase().includes("bàn"));
+  const takeawayOrders = filtered.filter(o => !o.tableName.toLowerCase().includes("bàn"));
+
+  let html = "";
+
+  // 🔸 Nhóm Theo Bàn
+  if (tableOrders.length > 0) {
+    html += `<div class="fw-bold mt-2 mb-1" style="color:var(--brand);font-size:1rem">🍽️ Theo Bàn</div>`;
+    const sortedTables = [...tableOrders].sort((a, b) => {
+      const numA = parseInt(a.tableName.replace(/\D/g, "")) || 0;
+      const numB = parseInt(b.tableName.replace(/\D/g, "")) || 0;
+      return numA - numB;
+    });
+
+    sortedTables.forEach(o => {
+      const short = o.items.slice(0, 2).map(it => `${it.qty}x ${it.name}`).join(', ');
+      html += `
+      <li class="order-item d-flex justify-content-between align-items-center mb-2 p-2 rounded shadow-sm"
+          style="background:white; border-left:5px solid var(--brand); font-size:0.9rem; cursor:pointer"
+          onclick="selectOrder('${o.id}')">
+        <div class="flex-grow-1">
+          <div class="fw-bold" style="font-size:0.95rem">${o.tableName}</div>
+          <div class="text-muted small">${short}${o.items.length > 2 ? ' ...' : ''}</div>
+        </div>
+        <div class="text-end" style="min-width:80px">
+          <div class="fw-bold text-success" style="font-size:0.9rem">${o.total.toLocaleString('vi-VN')}đ</div>
+          <div class="text-muted small">${o.displayTime || ''}</div>
+        </div>
+      </li>`;
+    });
+  }
+
+  // 🔸 Nhóm Mang đi
+  if (takeawayOrders.length > 0) {
+    html += `<div class="fw-bold mt-3 mb-1" style="color:var(--brand);font-size:1rem">🥤 Mang đi</div>`;
+    takeawayOrders.forEach(o => {
+      const short = o.items.slice(0, 2).map(it => `${it.qty}x ${it.name}`).join(', ');
+      html += `
+      <li class="order-item d-flex justify-content-between align-items-center mb-2 p-2 rounded shadow-sm"
+          style="background:white; border-left:5px solid var(--brand); font-size:0.9rem; cursor:pointer"
+          onclick="selectOrder('${o.id}')">
+        <div class="flex-grow-1">
+          <div class="fw-bold" style="font-size:0.95rem">${o.tableName}</div>
+          <div class="text-muted small">${short}${o.items.length > 2 ? ' ...' : ''}</div>
+        </div>
+        <div class="text-end" style="min-width:80px">
+          <div class="fw-bold text-success" style="font-size:0.9rem">${o.total.toLocaleString('vi-VN')}đ</div>
+          <div class="text-muted small">${o.displayTime || ''}</div>
+        </div>
+      </li>`;
+    });
+  }
+
+  list.innerHTML = html;
+}
+function renderOrderDetails(order) {
+  const itemsHTML = order.items.map(
+    (it, idx) => `
+      <li class="d-flex justify-content-between align-items-center p-1 border-bottom">
+        <div>${it.qty}x ${it.name} <small class="text-muted">${it.options || ''}</small></div>
+        <div class="d-flex align-items-center">
+          <span class="text-success fw-bold me-2">${(it.price * it.qty).toLocaleString('vi-VN')}đ</span>
+          <button class="btn btn-sm btn-outline-danger py-0 px-2" 
+                  onclick="deleteItem('${order.id}', ${idx})">❌</button>
+        </div>
+      </li>
+    `
+  ).join('');
+
+  document.getElementById('orderDetails').innerHTML = `
+    <h5 class="fw-bold text-center" style="color:var(--brand)">${order.tableName}</h5>
+    <ul class="list-unstyled mt-2">${itemsHTML}</ul>
+    <hr>
+    <div class="d-flex justify-content-between">
+      <b>Tổng:</b> <span>${order.total.toLocaleString('vi-VN')}đ</span>
+    </div>
+  `;
+}
+    function selectOrder(id) {
+      selectedOrderId = id;
+      const order = allOrders.find(o => o.id === id);
+      if (!order) return;
+
+      document.getElementById('selectedOrderTitle').textContent = `${order.id} — ${order.tableName}`;
+      document.getElementById('selectedOrderMeta').textContent = `Trạng thái: ${order.status}`;
+      document.getElementById('orderTotalDisplay').textContent = `${order.total.toLocaleString('vi-VN')} VNĐ`;
+      document.getElementById('orderUpdatedAt').textContent = `Cập nhật: ${order.displayTime}`;
+      document.getElementById('payBtn').disabled = order.status === 'Đã thanh toán';
+      document.getElementById('cancelOrderBtn').disabled = false;
+
+      const container = document.getElementById('itemsContainer');
+      if (!order.items?.length) {
+        container.innerHTML = '<p class="text-muted-sm">Đơn chưa có món nào.</p>';
+        return;
+      }
+
+      const rows = order.items.map((it, i) => `
+        <tr>
+          <td style="width:6%">${i + 1}</td>
+          <td><strong>${it.name}</strong><div class="text-muted-sm">${it.options || ''}</div></td>
+          <td style="width:10%">${it.qty}</td>
+          <td style="width:18%">${it.price.toLocaleString('vi-VN')} VNĐ</td>
+          <td style="width:18%" class="text-danger fw-bold">${(it.price * it.qty).toLocaleString('vi-VN')} VNĐ</td>
+          <td style="width:12%"><button class="btn btn-sm btn-outline-danger" onclick="removeItem(${i})">Xóa</button></td>
+        </tr>
+      `).join('');
+
+      container.innerHTML = `
+        <table class="items-table">
+          <thead style="display:none"></thead>
+          <tbody>${rows}</tbody>
+        </table>
+      `;
+
+      document.getElementById('selectedOrderSection').style.display = 'block';
+      document.getElementById('selectedOrderSection').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    // 🔥 Xóa món khỏi bill (thật trong DB + realtime)
+async function removeItem(index) {
+  if (!selectedOrderId) return;
+  if (!confirm("❌ Bạn có chắc muốn xóa món này khỏi đơn?")) return;
+
+  try {
+    const res = await fetch(`/orders/${selectedOrderId}/items/${index}`, {
+      method: "DELETE",
+    });
+    const data = await res.json();
+
+    if (!res.ok) {
+      alert(data.message || "Không thể xóa món!");
+      return;
+    }
+
+    alert("✅ Đã xóa món khỏi đơn!");
+
+    // 🧠 Cập nhật local
+    const order = allOrders.find(o => o.id === selectedOrderId);
+    if (order) {
+      order.items.splice(index, 1);
+      order.total = order.items.reduce((s, it) => s + it.price * it.qty, 0);
+      renderOpenOrders();
+      selectOrder(order.id);
+    }
+
+    // Không cần reload, realtime sẽ tự đồng bộ
+  } catch (err) {
+    console.error("❌ Lỗi khi xóa món:", err);
+    alert("Không thể xóa món. Kiểm tra kết nối!");
+  }
+}
+
+
+   async function deleteOrder(orderId) {
+  if (!confirm("🗑️ Bạn có chắc chắn muốn xóa đơn này không?")) return;
+
+  try {
+    const res = await fetch(`/orders/${orderId}`, { method: 'DELETE' });
+
+    if (res.status === 404) {
+      alert('⚠️ Đơn này đã bị xóa hoặc không tồn tại trên server.');
+    } else if (!res.ok) {
+      throw new Error(await res.text());
+    } else {
+      alert('✅ Đã xóa đơn thành công!');
+    }
+
+    // Xóa ở client (kể cả khi server báo lỗi 404 để tránh hiển thị thừa)
+    allOrders = allOrders.filter(o => o.id !== orderId);
+    renderOpenOrders();
+
+    // Nếu đang mở chi tiết của đơn vừa xóa → đóng panel chi tiết
+    if (selectedOrderId === orderId) {
+      selectedOrderId = null;
+      document.getElementById('selectedOrderSection').style.display = 'none';
+
+    }
+  } catch (err) {
+    console.error('❌ Lỗi khi xóa đơn:', err);
+    alert('Không thể xóa đơn. Kiểm tra kết nối hoặc server.');
+  }
+}
+
+
+  async function markPaid() {
+  if (!selectedOrderId) return;
+
+  // Tạo popup chọn phương thức
+  const modal = document.createElement('div');
+  modal.className = 'position-fixed top-0 start-0 w-100 h-100 d-flex justify-content-center align-items-center';
+  modal.style.background = 'rgba(0,0,0,0.5)';
+  modal.style.zIndex = '9999';
+  modal.innerHTML = `
+    <div class="bg-white p-4 rounded shadow" style="max-width:300px; text-align:center;">
+      <h5 class="mb-3" style="color:var(--brand)">Chọn hình thức thanh toán</h5>
+      <div class="d-grid gap-2">
+        <button class="btn btn-success btn-lg" id="btnCash">💵 Tiền mặt</button>
+        <button class="btn btn-info btn-lg text-white" id="btnBank">💳 Chuyển khoản</button>
+        <button class="btn btn-outline-secondary btn-sm mt-2" id="btnCancel">Hủy</button>
+      </div>
+    </div>
+  `;
+  document.body.appendChild(modal);
+
+  // Xử lý sự kiện nút
+  document.getElementById('btnCash').onclick = () => handlePayment('Tiền mặt', modal);
+  document.getElementById('btnBank').onclick = () => handlePayment('Chuyển khoản', modal);
+  document.getElementById('btnCancel').onclick = () => modal.remove();
+}
+
+async function handlePayment(method, modal) {
+  modal.remove();
+  if (!confirm(`💰 Xác nhận thanh toán bằng ${method}?`)) return;
+
+  try {
+    const res = await fetch(`/orders/${selectedOrderId}/status`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ status: 'Đã thanh toán', paymentMethod: method })
+    });
+
+    if (!res.ok) throw new Error(await res.text());
+    alert(`✅ Đã thanh toán bằng ${method}!`);
+
+    // Cập nhật local list
+    allOrders = allOrders.filter(o => o.id !== selectedOrderId);
+    renderOpenOrders();
+    resetOrderView();
+
+    new Audio('/sounds/pay.mp3').play().catch(() => {});
+  } catch (err) {
+    console.error('❌ Lỗi khi thanh toán:', err);
+    alert('Không thể cập nhật thanh toán.');
+  }
+}
+
+    function resetOrderView() {
+      document.getElementById('selectedOrderTitle').textContent = '';
+      document.getElementById('selectedOrderMeta').textContent = '';
+      document.getElementById('itemsContainer').innerHTML = '<p class="text-muted-sm">Không có chi tiết nào.</p>';
+      document.getElementById('orderTotalDisplay').textContent = '';
+      document.getElementById('orderUpdatedAt').textContent = '';
+      document.getElementById('payBtn').disabled = true;
+      document.getElementById('cancelOrderBtn').disabled = true;
+      document.getElementById('selectedOrderSection').style.display = 'none';
+      renderOpenOrders();
+    }
+
+    // sockets
+    socket.on('new order', (order) => {
+      const idx = allOrders.findIndex(o => o.id === order.id);
+      if (idx === -1) allOrders.unshift(order);
+      else allOrders[idx] = order;
+      renderOpenOrders();
+    });
+
+    socket.on('order update', (order) => {
+      const idx = allOrders.findIndex(o => o.id === order.id);
+      if (idx !== -1) allOrders[idx] = order;
+      else allOrders.unshift(order);
+      if (selectedOrderId === order.id) selectOrder(order.id);
+      renderOpenOrders();
+    });
+
+    socket.on('order deleted', (data) => {
+      allOrders = allOrders.filter(o => o.id !== data.id);
+      if (selectedOrderId === data.id) resetOrderView();
+      renderOpenOrders();
+    });
+
+    socket.on('order status update', (data) => {
+      const idx = allOrders.findIndex(o => o.id === data.id);
+      if (idx !== -1) allOrders[idx].status = data.status;
+      renderOpenOrders();
+    });
+
+ socket.on('order supplement', (data) => {
+  const { tableName, newItems } = data;
+  const order = allOrders.find(o => o.tableName === tableName && o.status !== 'Đã thanh toán');
+  if (!order) return;
+
+  // 🧠 Nếu server gửi toàn bộ danh sách món mới, thì ta so khớp lại theo ID + options
+  newItems.forEach(newIt => {
+    const existing = order.items.find(
+      oldIt => oldIt.name === newIt.name &&
+               (oldIt.options || '') === (newIt.options || '') &&
+               oldIt.price === newIt.price
+    );
+
+    if (existing) {
+      // Nếu món trùng hệt -> chỉ cập nhật số lượng lớn nhất (tránh cộng gấp đôi)
+      existing.qty = Math.max(existing.qty, newIt.qty);
+    } else {
+      // Nếu là món mới thật sự -> thêm vào
+      order.items.push(newIt);
+    }
+  });
+
+  // 🧾 Cập nhật tổng tiền
+  order.total = order.items.reduce((sum, it) => sum + it.price * it.qty, 0);
+
+  // 🖥️ Cập nhật giao diện
+  renderOpenOrders();
+  if (selectedOrderId === order.id) selectOrder(order.id);
+  new Audio('/sounds/notify.mp3').play().catch(() => {});
+});
+    window.onload = fetchOrders;
+  </script>
+</body>
+</html>

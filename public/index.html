@@ -1,0 +1,942 @@
+
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>POS YOYO CONNER</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <script src="/socket.io/socket.io.js"></script>
+  <link rel="icon" href="logo.png">
+
+  <style>
+    :root {
+      --brand: #a0522d; /* nâu gạch */
+      --bg: #fbf8f6;
+    }
+
+    body {
+      background-color: var(--bg);
+      font-size: 16px;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial;
+      color: #333;
+    }
+
+    /* --- HEADER --- */
+    .brand-header {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      background-color: white;
+      border-bottom: 3px solid var(--brand);
+      padding: 10px 0;
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+    .brand-header img {
+      width: 42px;
+      height: 42px;
+    }
+    .brand-header h1 {
+      font-size: 1.3rem;
+      font-weight: 700;
+      color: var(--brand);
+      margin: 0;
+    }
+
+    .main-container {
+      max-width: 1500px;
+      margin: auto;
+      padding: 12px;
+    }
+
+    /* --- CARD & GRID --- */
+    .menu-item-card {
+      cursor: pointer;
+      border: 1px solid #ddd;
+      border-radius: 10px;
+      transition: all 0.2s ease;
+      background: white;
+      min-height: 120px;
+    }
+    .menu-item-card:hover {
+      transform: translateY(-4px);
+      box-shadow: 0 6px 12px rgba(0, 0, 0, 0.1);
+    }
+
+    /* --- MENU HEADER --- */
+    .card-header {
+      background-color: var(--brand) !important;
+      color: white !important;
+    }
+    .card-header h4 {
+      margin: 0;
+      font-weight: 600;
+    }
+    .card-header .nav-link {
+      color: #ffe4b5 !important;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    .card-header .nav-link.active {
+      color: white !important;
+      background: rgba(255,255,255,0.2);
+      border-radius: 8px;
+    }
+
+    /* --- BUTTONS --- */
+    .btn-primary {
+      background-color: var(--brand);
+      border: none;
+    }
+    .btn-primary:hover {
+      background-color: #8b3a1a;
+    }
+    .btn-success {
+      background-color: #3d8b37;
+      border: none;
+    }
+
+    /* --- MOBILE LAYOUT --- */
+    @media (max-width: 991.98px) {
+      .sticky-top {
+        position: static !important;
+      }
+      .row {
+        flex-direction: column;
+      }
+      .col-lg-8 {
+        order: 2;
+      }
+      .col-lg-4 {
+        order: 1;
+      }
+      .cart-card-body {
+        height: 40vh !important;
+      }
+    }
+
+    @media (max-width: 575.98px) {
+      .tab-pane .row > div {
+        width: 100%;
+      }
+    }
+
+    @media (min-width: 576px) and (max-width: 767.98px) {
+      .tab-pane .row > div {
+        width: 50%;
+      }
+    }
+
+    /* --- CART --- */
+    .cart-card-body {
+      background: white;
+      height: 60vh;
+      overflow-y: auto;
+    }
+    .card-footer {
+      background: #fffaf6;
+    }
+
+    .card-footer .btn-lg {
+      font-size: 1.1rem;
+      padding: 0.75rem;
+    }
+
+    /* --- MODAL --- */
+    .modal-header {
+      background-color: var(--brand) !important;
+      color: white !important;
+    }
+    .modal-footer .btn-success {
+      background-color: var(--brand);
+      border: none;
+    }
+    .modal-footer .btn-success:hover {
+      background-color: #8b3a1a;
+    }
+
+    /* --- TABLE SELECT --- */
+    .table-select {
+      max-width: 100%;
+      border: 1px solid #ccc;
+    }
+
+    /* --- SCROLLBAR --- */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #ccc;
+      border-radius: 10px;
+    }
+  </style>
+</head>
+
+<body>
+  <!-- Header thương hiệu -->
+  <div class="brand-header">
+    <img src="logo.png" alt="logo">
+    <h1>YOYO CONNER - ORDER</h1>
+  </div>
+
+  <!-- Giữ nguyên toàn bộ phần body và script gốc của bạn -->
+  <!-- Dán nguyên phần nội dung và logic JS bạn đang có vào đây -->
+<body>
+    <div class="main-container container-fluid py-4">        
+        <div class="row">
+            
+            <div class="col-lg-4 order-lg-1"> 
+                <div class="card shadow-sm sticky-top" style="top: 20px;">
+                    <div class="card-header bg-success text-white">
+                        <h4 class="mb-0">Giỏ Hàng</h4>
+                    </div>
+                    <div class="card-body cart-card-body p-0">
+                        <ul class="list-group list-group-flush" id="cartList">
+                        </ul>
+                    </div>
+                    <div class="card-footer">
+                        <div class="d-flex justify-content-between align-items-center mb-3">
+                            <h5 class="mb-0">TỔNG CỘNG:</h5>
+                            <h3 class="mb-0 text-danger fw-bold" id="totalAmount">0 VNĐ</h3>
+                        </div>
+                        
+                        <div class="mb-3 d-flex align-items-center">
+                            <label for="tableName" class="form-label mb-0 me-2 fw-bold">Bàn/Mang đi:</label>
+                            <select class="form-select table-select form-select-lg" id="tableName">
+                                <option value="Mang đi">Mang đi</option>
+                                <option value="Bàn 1">Bàn 1</option>
+                                <option value="Bàn 2">Bàn 2</option>
+                                <option value="Bàn 3">Bàn 3</option>
+                                <option value="Bàn 4">Bàn 4</option>
+                                <option value="Bàn 5">Bàn 5</option>
+                                <option value="Bàn 6">Bàn 6</option>
+                                <option value="Bàn 7">Bàn 7</option>
+                                <option value="Bàn 8">Bàn 8</option>
+                                <option value="Bàn 9">Bàn 9</option>
+                                <option value="Bàn 10">Bàn 10</option>
+                                <option value="Bàn 11">Bàn 11</option>
+                                <option value="Bàn 12">Bàn 12</option>
+                                <option value="Bàn 13">Bàn 13</option>
+                                <option value="Bàn 14">Bàn 14</option>
+                                <option value="Bàn 15">Bàn 15</option>
+                                <option value="Bàn 16">Bàn 16</option>
+                                <option value="Bàn 17">Bàn 17</option>
+                                <option value="Bàn 18">Bàn 18</option>
+                            </select>
+                        </div>
+
+                        <button class="btn btn-primary btn-lg w-100" onclick="sendOrder()">GỬI ĐƠN HÀNG</button>
+                        </div>
+                </div>
+            </div>
+
+            <div class="col-lg-8 order-lg-2">
+                <div class="card shadow-sm mb-4">
+                    <div class="card-header bg-primary text-white">
+                        <h4 class="mb-0">Menu Đồ Uống & Đồ Ăn</h4>
+                        <ul class="nav nav-pills card-header-pills flex-nowrap overflow-auto" id="menuTabs" role="tablist">
+                        </ul>
+                    </div>
+                    <div class="card-body menu-card-body">
+                        <div class="tab-content" id="menuContent">
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <div class="modal fade" id="optionsModal" tabindex="-1" aria-labelledby="optionsModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header bg-primary text-white">
+                    <h5 class="modal-title" id="optionsModalLabel">Tùy Chọn Đồ Uống</h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <input type="hidden" id="modalItemId">
+                    
+                    <div id="drinkOptionsSection">
+                        <div class="mb-3" id="modalSizeContainer">
+                            <label class="form-label fw-bold" id="sizeLabel">Size</label>
+                            <div id="sizeOptions"></div>
+                        </div>
+                        
+                        <div class="row" id="modalLvlContainer">
+                            <div class="col-6 mb-3">
+                                <label for="level1" class="form-label fw-bold" id="level1Label">Lượng Đường</label>
+                                <select class="form-select" id="level1" onchange="updateModalPrice()"></select>
+                            </div>
+                            <div class="col-6 mb-3">
+                                <label for="level2" class="form-label fw-bold" id="level2Label">Lượng Đá</label>
+                                <select class="form-select" id="level2" onchange="updateModalPrice()"></select>
+                            </div>
+                        </div>
+
+                        <div class="mb-3" id="modalToppingContainer">
+                            <label class="form-label fw-bold">Topping (Chọn nhiều)</label>
+                            <div id="toppingOptions"></div>
+                        </div>
+                    </div>
+                    
+                    <div class="mb-3" id="modalSpicinessContainer" style="display:none;">
+                        <label for="spicinessLevel" class="form-label fw-bold">🌶️ Độ Cay</label>
+                        <select class="form-select" id="spicinessLevel" onchange="updateModalPrice()"></select>
+                    </div>
+                    
+                </div>
+                <div class="modal-footer">
+                    <span class="me-auto fw-bold fs-5">Tổng Tiền Item: <span id="modalTotalPrice" class="text-danger">0 VNĐ</span></span>
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Hủy</button>
+                    <button type="button" class="btn btn-success" id="confirmAddToCartBtn">Thêm vào Giỏ hàng</button>
+                </div>
+            </div>
+        </div>
+    </div>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+
+    <script>
+        const socket = io();
+        let cart = [];
+
+        // Dữ liệu Tùy chọn (Áp dụng cho ĐỒ UỐNG)
+        const beverageOptions = {
+            sizes: [
+                { name: "Size M", price: 0 },
+                { name: "Size L", price: 5000 } 
+            ],
+            sugarLevels: ["100% Đường", "70% Đường", "50% Đường", "30% Đường", "0% Đường"],
+            iceLevels: ["100% Đá", "70% Đá", "50% Đá", "30% Đá", "0% Đá"],
+            toppings: [
+                { name: "Trân châu trắng", price: 5000 },
+                { name: "Trân châu đen", price: 5000 },
+                { name: "Sương sáo", price: 5000 },
+                { name: "Bánh Flan", price: 7000 },
+                { name: "Không Topping", price: 0, default: true } // Option mặc định
+            ]
+        };
+        const spicinessLevels = ["Không Cay", "Ít Cay", "Cay Vừa (Mặc định)", "Rất Cay", "Siêu Cay"];   
+        // DỮ LIỆU VỊ KEM MỚI
+        const iceCreamFlavors = [
+            "Nhãn", "Dâu", "Dừa", "Sầu Riêng", "Socola", "Bạc Hà", "Khoai Môn"
+        ];
+        // END DỮ LIỆU VỊ KEM
+
+        let currentItem = null; // Biến tạm lưu item đang được chọn trong modal
+
+        // Hàm kiểm tra nếu là Bánh Tráng
+        const isBanhTrang = (name) => name.includes('Bánh Tráng');
+        // Hằng số cho Đồ Ăn cần tùy chọn (combo)
+        const COMBO_FOOD_WITH_OPTIONS = 'Combo Đồ Chiên';
+        const isComboFood = (name) => name === COMBO_FOOD_WITH_OPTIONS;
+        // Hằng số cho Đồ Ăn cần tùy chọn Vị Kem
+        const hasIceCreamFlavor = (item) => item.hasFlavor;
+
+
+        // Dữ liệu Menu (ĐÃ CẬP NHẬT: Thêm hasFlavor cho Kem)
+        const menuData = {
+            'Trà Sữa': [
+                { id: 1, name: 'Trà Sữa Truyền Thống', price: 22000, type: 'drink' },
+                { id: 2, name: 'Trà Sữa Thái Xanh', price: 22000, type: 'drink' },
+                { id: 3, name: 'Trà Sữa Thái Đỏ', price: 22000, type: 'drink' },
+                { id: 4, name: 'Sữa tươi chân trâu Đ.Đ', price: 25000, type: 'drink' },
+                { id: 5, name: 'Sữa tươi chân trâu Đ.Đ Hoa Đậu Biếc', price: 25000, type: 'drink' },
+            ],
+            'Trà': [
+                { id: 6, name: 'Trà Dâu', price: 28000, type: 'drink' },
+                { id: 7, name: 'Trà Mãng Cầu', price: 28000, type: 'drink' },
+                { id: 8, name: 'Trà Trái Cây', price: 28000, type: 'drink' },
+                { id: 9, name: 'Trà Lài Đác Thơm', price: 28000, type: 'drink' },
+            ],
+            'Đặc Biệt': [
+                { id: 10, name: 'Trái Cây Tô', price: 35000, type: 'food' }, 
+                { id: 11, name: 'Flan Rau Câu', price: 20000, type: 'food' }, 
+                { id: 12, name: 'Kem 1 viên', price: 20000, type: 'food', hasFlavor: true }, // <--- CÓ TÙY CHỌN VỊ KEM
+                { id: 13, name: 'Kem 2 viên', price: 30000, type: 'food', hasFlavor: true }, // <--- CÓ TÙY CHỌN VỊ KEM
+            ],
+            'Cà Phê':[
+                { id: 14, name: 'Cà Phê Đen', price: 14000, type: 'drink' },
+                { id: 15, name: 'Cà Phê Sữa', price: 17000, type: 'drink' },
+                { id: 16, name: 'Cà Phê Muối', price: 22000, type: 'drink' },
+                { id: 17, name: 'Bạc Xỉu', price: 22000, type: 'drink' },
+                { id: 18, name: 'Cà Phê Sương Sáo', price: 25000, type: 'drink' },
+            ],
+            'Soda':[
+                { id: 19, name: 'Soda Việt Quất', price: 25000, type: 'drink' },
+                { id: 20, name: 'Soda Nhiệt Đới', price: 25000, type: 'drink' },
+                { id: 21, name: 'Soda Dâu', price: 25000, type: 'drink' },
+            ],
+            'YAOURT':[
+                { id: 22, name: 'Yaourt Đác Rim', price: 25000, type: 'drink' },
+                { id: 23, name: 'Yaourt Việt Quất', price: 25000, type: 'drink' },
+                { id: 24, name: 'Yaourt Nếp Cẩm', price: 25000, type: 'drink' },
+                { id: 25, name: 'Yaourt Trái Cây', price: 28000, type: 'drink' },
+                { id: 26, name: 'Yaourt Granola', price: 28000, type: 'drink' },
+            ],
+            'Đá Xay':[
+                { id: 27, name: 'Matcha Đá Xay', price: 30000, type: 'drink' },
+                { id: 28, name: 'Cacao Đá Xay', price: 30000, type: 'drink' },
+                { id: 29, name: 'Oreo Đá Xay', price: 30000, type: 'drink' },
+            ],
+            'Sinh Tố':[
+                { id: 30, name: 'Sinh Tố Bơ', price: 28000, type: 'drink' },
+                { id: 31, name: 'Sinh Tố Dâu', price: 28000, type: 'drink' },
+                { id: 32, name: 'Sinh Tố Sabo', price: 28000, type: 'drink' },
+                { id: 33, name: 'Sinh Tố Mãng Cầu', price: 28000, type: 'drink' },
+            ],
+            'Đồ Chiên': [
+                { id: 34, name: 'Cá Viên', price: 10000, type: 'food' },
+                { id: 35, name: 'cá Viên Sốt Phô Mai', price: 10000, type: 'food' },
+                { id: 36, name: 'Bò Viên', price: 12000, type: 'food' },
+                { id: 37, name: 'Xúc Xích', price: 10000, type: 'food' },
+                { id: 38, name: 'Tôm Chiên', price: 10000, type: 'food' },
+                { id: 39, name: 'Đậu Hũ Chiên', price: 10000, type: 'food' },
+                { id: 40, name: 'Đậu Hũ Phô Mai Chiên', price: 10000, type: 'food' },
+                { id: 41, name: 'Bánh Bao Trứng Nhím', price: 10000, type: 'food' },
+                { id: 42, name: 'Hoành Thánh', price: 3000, type: 'food' },
+                { id: 43, name: 'Trứng Cút Chiên', price: 10000, type: 'food' },
+                { id: 44, name: 'Khoai Tây Chiên', price: 20000, type: 'food' },
+                { id: 45, name: 'Khoai Tây lắc Phô Mai', price: 20000, type: 'food' },
+                { id: 46, name: 'Cơm Cháy Mỡ Hành', price: 25000, type: 'food' },
+                { id: 47, name: COMBO_FOOD_WITH_OPTIONS, price: 0, type: 'food', isCombo: true }, 
+            ],
+            'Bánh Tráng': [
+                { id: 48, name: 'Bánh Tráng Trộn', price: 20000, type: 'food' },
+                { id: 49, name: 'Bánh Tráng Cuộn', price: 20000, type: 'food' },
+                { id: 50, name: 'Bánh Tráng Chấm ', price: 20000, type: 'food' },
+                { id: 51, name: 'Bánh Tráng Khô Bò Tắc', price: 22000, type: 'food' },
+                
+            ]
+        };
+
+        // Render Menu và Tabs
+        function renderMenu() {
+            const menuTabs = document.getElementById('menuTabs');
+            const menuContent = document.getElementById('menuContent');
+            menuTabs.innerHTML = '';
+            menuContent.innerHTML = '';
+            let isFirst = true;
+
+            for (const category in menuData) {
+                // Render Tab Link
+                // Thêm class 'text-nowrap' cho item tab để ngăn chúng tràn/xuống dòng
+                menuTabs.innerHTML += `
+                    <li class="nav-item flex-shrink-0">
+                        <a class="nav-link ${isFirst ? 'active' : ''} text-nowrap" 
+                            data-bs-toggle="tab" 
+                            href="#${category.replace(/\s/g, '')}" 
+                            role="tab">${category}</a>
+                    </li>
+                `;
+
+                // Render Tab Content
+                const itemsHtml = menuData[category].map(item => {
+                    let displayPrice = item.price > 0 ? `${item.price.toLocaleString('vi-VN')} VNĐ` : 'Chọn Combo';
+                    let priceLabel = item.price > 0 ? 'Giá cơ bản:' : 'Giá Combo:';
+
+                    return `
+                        <div class="col-6 col-sm-6 col-md-6 col-lg-4 col-xl-3 mb-4">
+                            <div class="card menu-item-card h-100" 
+                                onclick="addToCart(${item.id}, '${item.name}', ${item.price}, '${item.type}', ${!!item.isCombo}, ${!!item.hasFlavor})">
+                                <div class="card-body">
+                                    <h5 class="card-title text-primary">${item.name}</h5>
+                                    <p class="card-text text-muted">${priceLabel}</p>
+                                    <h5 class="text-danger fw-bold">${displayPrice}</h5>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+
+                menuContent.innerHTML += `
+                    <div class="tab-pane fade ${isFirst ? 'show active' : ''}" id="${category.replace(/\s/g, '')}" role="tabpanel">
+                        <div class="row">
+                            ${itemsHtml}
+                        </div>
+                    </div>
+                `;
+                isFirst = false;
+            }
+        }
+
+        // Render Giỏ Hàng
+        function renderCart() {
+            const listGroup = document.getElementById('cartList');
+            const totalDisplay = document.getElementById('totalAmount');
+
+            if (cart.length === 0) {
+                listGroup.innerHTML = '<li class="list-group-item text-center text-muted p-4">Giỏ hàng trống.</li>';
+                totalDisplay.textContent = '0 VNĐ';
+                return;
+            }
+
+            listGroup.innerHTML = cart.map((item, index) => `
+                <li class="list-group-item d-flex justify-content-between align-items-start">
+                    <div class="ms-2 me-auto" style="flex-grow: 1;">
+                        <div class="fw-bold">${item.name}</div>
+                        <small class="text-muted fst-italic">${item.options ? item.options : 'Mặc định'}</small> 
+                    </div>
+                    <div class="text-end d-flex align-items-center flex-wrap" style="max-width: 50%;">
+                        <button class="btn btn-sm btn-outline-secondary me-1 flex-shrink-0" onclick="changeQty(${index}, -1)">-</button>
+                        <span class="badge bg-primary rounded-pill me-2 flex-shrink-0">${item.qty}</span>
+                        <button class="btn btn-sm btn-outline-secondary me-2 flex-shrink-0" onclick="changeQty(${index}, 1)">+</button>
+                        <span class="text-danger fw-bold flex-grow-1 text-end mt-1">${(item.price * item.qty).toLocaleString('vi-VN')}</span>
+                        <button class="btn btn-sm btn-outline-danger ms-2 flex-shrink-0" onclick="removeItem(${index})">X</button>
+                    </div>
+                </li>
+            `).join('');
+
+            const total = cart.reduce((sum, item) => sum + item.price * item.qty, 0);
+            totalDisplay.textContent = total.toLocaleString('vi-VN') + ' VNĐ';
+        }
+
+        // Thay đổi số lượng
+        function changeQty(index, delta) {
+            cart[index].qty += delta;
+            if (cart[index].qty <= 0) {
+                cart.splice(index, 1);
+            }
+            renderCart();
+        }
+
+        // Xóa item khỏi giỏ hàng
+        function removeItem(index) {
+            cart.splice(index, 1);
+            renderCart();
+        }
+        
+        // **********************************************
+        // LOGIC CHỌN MÓN & TÙY CHỌN 
+        // **********************************************
+        function addToCart(id, name, basePrice, type, isCombo = false, hasFlavor = false) {
+            // Tìm item gốc trong menuData
+            let selectedItem = null;
+            for (const category in menuData) {
+                selectedItem = menuData[category].find(item => item.id === id);
+                if (selectedItem) break;
+            }
+
+            if (!selectedItem) {
+                alert('Lỗi: Không tìm thấy món này.');
+                return;
+            }
+            
+            // Tự động thêm vào giỏ hàng nếu là ĐỒ ĂN (food) VÀ KHÔNG PHẢI BÁNH TRÁNG, COMBO, hoặc KEM
+            if (type === 'food' && !isBanhTrang(name) && !isCombo && !hasFlavor) { 
+                const existingItem = cart.find(i => 
+                    i.name === name && !i.options // Đồ ăn không có options
+                );
+
+                if (existingItem) {
+                    existingItem.qty++;
+                } else {
+                    cart.push({
+                        id: id, 
+                        name: name,
+                        price: basePrice,
+                        qty: 1,
+                        options: null // Đồ ăn không có tùy chọn
+                    });
+                }
+                renderCart();
+                return;
+            }
+
+            // Nếu cần tùy chọn, hiển thị modal
+            currentItem = { ...selectedItem, calculatedPrice: basePrice, selectedOptions: null };
+            initOptionsModal(currentItem);
+        }
+
+        // Hàm khởi tạo Modal Tùy Chọn
+        function initOptionsModal(item) {
+            const comboMode = isComboFood(item.name);
+            const banhTrangMode = isBanhTrang(item.name);
+            const kemMode = hasIceCreamFlavor(item); // Kem 1 viên / Kem 2 viên
+
+            // 1. Cập nhật tiêu đề
+            document.getElementById('optionsModalLabel').textContent = `Tùy Chọn: ${item.name}`;
+            
+            // Ẩn/Hiện các container
+            const isDrinkMode = !comboMode && !banhTrangMode && !kemMode;
+            
+            const drinkOptionsSection = document.getElementById('drinkOptionsSection');
+            const spicinessContainer = document.getElementById('modalSpicinessContainer');
+            
+            const sizeContainer = document.getElementById('modalSizeContainer');
+            const levelContainer = document.getElementById('modalLvlContainer');
+            const toppingContainer = document.getElementById('modalToppingContainer');
+            const level1Label = document.getElementById('level1Label');
+            const level2Label = document.getElementById('level2Label');
+
+            // Ẩn/Hiện khu vực chính
+            drinkOptionsSection.style.display = banhTrangMode ? 'none' : 'block';
+            spicinessContainer.style.display = banhTrangMode ? 'block' : 'none';
+
+            // Ẩn/Hiện các phần tử bên trong khu vực đồ uống/kem
+            sizeContainer.style.display = isDrinkMode || comboMode ? 'block' : 'none';
+            toppingContainer.style.display = isDrinkMode ? 'block' : 'none';
+            levelContainer.style.display = isDrinkMode || kemMode ? 'flex' : 'none';
+
+            // --- RENDER OPTIONS TÙY THUỘC LOẠI MÓN ---
+
+            if (kemMode) {
+                // KEM: Hiển thị Vị Kem (dùng lại Level 1 & Level 2)
+                level1Label.textContent = 'Vị Kem 1:';
+                level2Label.textContent = item.name.includes('2 viên') ? 'Vị Kem 2:' : 'Vị Kem 1 (lặp lại):';
+                
+                const flavorOptions = iceCreamFlavors.map(flavor => `<option value="${flavor}">${flavor}</option>`).join('');
+                
+                document.getElementById('level1').innerHTML = flavorOptions;
+                // Nếu là kem 1 viên, tắt Vị 2 (chỉ lấy Vị 1)
+                if (!item.name.includes('2 viên')) {
+                    document.getElementById('level2').innerHTML = `<option value="${iceCreamFlavors[0]}" selected disabled>Chỉ 1 viên</option>`;
+                    document.getElementById('level2').disabled = true;
+                } else {
+                    // Nếu là 2 viên, cho chọn vị 2 (mặc định là vị đầu tiên)
+                    document.getElementById('level2').innerHTML = flavorOptions;
+                    document.getElementById('level2').disabled = false;
+                }
+                // Mặc định chọn vị đầu tiên cho Vị 1
+                document.getElementById('level1').querySelector('option').selected = true;
+
+            } else if (isDrinkMode) {
+                // ĐỒ UỐNG: Hiển thị Đường/Đá
+                level1Label.textContent = 'Lượng Đường';
+                level2Label.textContent = 'Lượng Đá';
+                
+                // 3. Render Sugar/Ice levels (100% là mặc định)
+                const sugarSelect = document.getElementById('level1');
+                sugarSelect.innerHTML = beverageOptions.sugarLevels.map(level => 
+                    `<option value="${level}" ${level === '100% Đường' ? 'selected' : ''}>${level}</option>`
+                ).join('');
+                const iceSelect = document.getElementById('level2');
+                iceSelect.innerHTML = beverageOptions.iceLevels.map(level => 
+                    `<option value="${level}" ${level === '100% Đá' ? 'selected' : ''}>${level}</option>`
+                ).join('');
+                document.getElementById('level2').disabled = false;
+
+                // ĐỒ UỐNG: Render Size (Logic cũ)
+                document.getElementById('sizeLabel').textContent = 'Size';
+                const sizeHtml = beverageOptions.sizes.map((size, index) => `
+                    <div class="form-check form-check-inline">
+                        <input class="form-check-input" type="radio" name="sizeOption" id="size${index}" value="${size.name}" data-price="${size.price}" ${index === 0 ? 'checked' : ''} onchange="updateModalPrice()">
+                        <label class="form-check-label" for="size${index}">${size.name} ${size.price > 0 ? `(+${size.price.toLocaleString()} VNĐ)` : ''}</label>
+                    </div>
+                `).join('');
+                document.getElementById('sizeOptions').innerHTML = sizeHtml;
+                
+                // ĐỒ UỐNG: Render Topping (Logic cũ)
+                const toppingHtml = beverageOptions.toppings.map((topping, index) => `
+                    <div class="form-check">
+                        <input class="form-check-input" type="checkbox" value="${topping.name}" id="topping${index}" data-price="${topping.price}" ${topping.default ? 'checked' : ''} onchange="updateModalPrice()">
+                        <label class="form-check-label" for="topping${index}">${topping.name} ${topping.price > 0 ? `(+${topping.price.toLocaleString()} VNĐ)` : ''}</label>
+                    </div>
+                `).join('');
+                document.getElementById('toppingOptions').innerHTML = toppingHtml;
+                
+                // Cài đặt sự kiện cho Topping: Logic chỉ được chọn 1 trong 2: 'Không Topping' HOẶC các Topping có giá
+                document.querySelectorAll('#toppingOptions input[type="checkbox"]').forEach(checkbox => {
+                    checkbox.addEventListener('change', (e) => {
+                        const isNoTopping = e.target.value === 'Không Topping';
+                        
+                        if (isNoTopping && e.target.checked) {
+                            document.querySelectorAll('#toppingOptions input[type="checkbox"]').forEach(other => {
+                                if (other !== e.target && parseInt(other.dataset.price) > 0) {
+                                    other.checked = false;
+                                }
+                            });
+                        } else if (!isNoTopping && e.target.checked) {
+                            const noToppingCheckbox = document.querySelector('#toppingOptions input[value="Không Topping"]');
+                            if (noToppingCheckbox) noToppingCheckbox.checked = false;
+                        } else if (document.querySelectorAll('#toppingOptions input[type="checkbox"]:checked').length === 0) {
+                            const noToppingCheckbox = document.querySelector('#toppingOptions input[value="Không Topping"]');
+                            if (noToppingCheckbox) noToppingCheckbox.checked = true;
+                        }
+                        updateModalPrice();
+                    });
+                });
+             } else if (comboMode) {
+    // COMBO ĐỒ CHIÊN: Chỉ hiển thị ô nhập tay để nhập giá
+    document.getElementById('sizeLabel').textContent = 'Nhập giá Combo (VNĐ)';
+
+    const customInput = `
+        <div class="mt-3">
+            <label for="customComboPrice" class="form-label fw-bold">💰 Nhập giá Combo</label>
+            <input type="number" id="customComboPrice" class="form-control" placeholder="Nhập số tiền..." min="0" oninput="updateModalPrice()">
+        </div>
+    `;
+    document.getElementById('sizeOptions').innerHTML = customInput;
+
+    // Ẩn các khu vực không dùng
+    document.getElementById('modalToppingContainer').style.display = 'none';
+    document.getElementById('modalLvlContainer').style.display = 'none';
+    document.getElementById('modalSpicinessContainer').style.display = 'none';
+
+
+
+
+            } else if (banhTrangMode) {
+                // BÁNH TRÁNG: Render Độ Cay
+                const spicinessSelect = document.getElementById('spicinessLevel');
+                spicinessSelect.innerHTML = spicinessLevels.map(level => 
+                    `<option value="${level}" ${level === 'Cay Vừa (Mặc định)' ? 'selected' : ''}>${level}</option>`
+                ).join('');
+            }
+
+
+            // Khởi tạo và hiển thị giá
+            updateModalPrice();
+
+            // Hiển thị modal (Yêu cầu phải có Bootstrap 5 JS)
+            const optionsModal = new bootstrap.Modal(document.getElementById('optionsModal'));
+            optionsModal.show();
+        }
+// Hai hàm tiện ích để tránh xung đột khi nhập tay
+function clearCustomPrice() {
+    const input = document.getElementById('customComboPrice');
+    if (input) input.value = '';
+}
+
+function clearComboRadios() {
+    document.querySelectorAll('input[name="sizeOption"]').forEach(r => r.checked = false);
+}
+
+        // Hàm tính toán và cập nhật giá item trong modal
+        function updateModalPrice() {
+            if (!currentItem) return;
+
+            let basePrice = currentItem.price;
+            let optionPrice = 0;
+            let selectedOptions = [];
+            
+            const banhTrangMode = isBanhTrang(currentItem.name);
+            const comboMode = isComboFood(currentItem.name);
+            const kemMode = hasIceCreamFlavor(currentItem);
+
+            if (banhTrangMode) {
+                // BÁNH TRÁNG LOGIC
+                const spicinessLevel = document.getElementById('spicinessLevel').value;
+                if (spicinessLevel && spicinessLevel !== 'Cay Vừa (Mặc định)') {
+                    selectedOptions.push(`Cay: ${spicinessLevel}`);
+                }
+                
+                currentItem.calculatedPrice = basePrice;
+                currentItem.selectedOptions = selectedOptions.length > 0 ? selectedOptions.join(' | ') : 'Mặc định';
+
+            } else if (comboMode) {
+    const customPriceInput = document.getElementById('customComboPrice');
+    let comboPrice = 0;
+
+    if (customPriceInput && customPriceInput.value) {
+        comboPrice = parseInt(customPriceInput.value) * 1000; // Nhân 1000 để thành .000 VNĐ
+    }
+
+    currentItem.calculatedPrice = comboPrice;
+    currentItem.selectedOptions = comboPrice > 0 
+        ? `Giá Combo: ${comboPrice.toLocaleString('vi-VN')} VNĐ` 
+        : 'Chưa nhập giá';
+
+            } else if (kemMode) {
+                // KEM LOGIC: Chỉ lấy Vị Kem, giá giữ nguyên
+                const flavor1 = document.getElementById('level1').value;
+                selectedOptions.push(`Vị 1: ${flavor1}`);
+                
+                if (currentItem.name.includes('2 viên')) {
+                    const flavor2 = document.getElementById('level2').value;
+                    selectedOptions.push(`Vị 2: ${flavor2}`);
+                }
+                
+                currentItem.calculatedPrice = basePrice;
+                currentItem.selectedOptions = selectedOptions.join(' | ');
+
+            } else {
+                // ĐỒ UỐNG LOGIC
+                // 1. Tính giá Size và lưu Options
+                const selectedSizeRadio = document.querySelector('input[name="sizeOption"]:checked');
+                if (selectedSizeRadio) {
+                    const sizePrice = parseInt(selectedSizeRadio.dataset.price);
+                    optionPrice += sizePrice;
+                    selectedOptions.push(selectedSizeRadio.value); 
+                }
+
+                // 2. Tính giá Topping và lưu Options
+                const toppingCheckboxes = document.querySelectorAll('#toppingOptions input[type="checkbox"]:checked');
+                toppingCheckboxes.forEach(checkbox => {
+                    const toppingPrice = parseInt(checkbox.dataset.price);
+                    if (toppingPrice > 0) { 
+                        optionPrice += toppingPrice;
+                        selectedOptions.push(checkbox.value); 
+                    }
+                });
+                
+                // 3. Lấy Đường/Đá (Dùng level 1/level 2)
+                const sugarLevel = document.getElementById('level1').value;
+                const iceLevel = document.getElementById('level2').value;
+                if (!sugarLevel.includes('100%')) selectedOptions.push(sugarLevel);
+                if (!iceLevel.includes('100%')) selectedOptions.push(iceLevel);
+                
+                currentItem.calculatedPrice = basePrice + optionPrice;
+                currentItem.selectedOptions = selectedOptions.length > 0 ? selectedOptions.join(' | ') : 'Mặc định';
+            }
+
+            // Update display price
+            document.getElementById('modalTotalPrice').textContent = currentItem.calculatedPrice.toLocaleString('vi-VN') + ' VNĐ';
+        }
+
+        // Sự kiện mới: Xác nhận và thêm vào giỏ hàng
+        document.getElementById('confirmAddToCartBtn').addEventListener('click', () => {
+            if (!currentItem || !currentItem.calculatedPrice) return;
+            
+            // Kiểm tra ràng buộc
+            if (isComboFood(currentItem.name) && currentItem.calculatedPrice === 0) {
+                 alert('Vui lòng chọn một mức giá Combo.');
+                 return;
+            }
+
+            // Tìm item hiện có trong giỏ hàng (Nếu trùng tên và options)
+            const existingItem = cart.find(i => 
+                i.name === currentItem.name && i.options === currentItem.selectedOptions
+            );
+
+            if (existingItem) {
+                existingItem.qty++;
+            } else {
+                cart.push({
+                    id: currentItem.id, 
+                    name: currentItem.name,
+                    price: currentItem.calculatedPrice, // Dùng giá đã tính trong modal
+                    qty: 1,
+                    options: currentItem.selectedOptions // Lưu chuỗi options đã chọn
+                });
+            }
+
+            // Đóng modal và render lại giỏ hàng
+            const optionsModalElement = document.getElementById('optionsModal');
+            const optionsModal = bootstrap.Modal.getInstance(optionsModalElement) || new bootstrap.Modal(optionsModalElement);
+            optionsModal.hide();
+            
+            renderCart();
+            currentItem = null; // Xóa item tạm
+        });
+// ✅ Gửi đơn hàng (fix bổ sung bill đúng lượt và tránh gộp sai bàn)
+// ✅ Gửi đơn hàng (fix bổ sung bill đúng lượt và tránh gộp sai bàn)
+async function sendOrder() {
+  if (cart.length === 0) {
+    alert('Giỏ hàng trống!');
+    return;
+  }
+
+  let tableName = document.getElementById('tableName').value || 'Mang đi';
+  const total = cart.reduce((sum, item) => sum + item.price * item.qty, 0);
+
+  // 🔹 Nếu là “Mang đi”, cho nhập mã khách
+  if (tableName === 'Mang đi') {
+    let code = prompt('Nhập mã khách (ví dụ: A1, B2 — để trống nếu khách mới):');
+    if (code && code.trim() !== '') {
+      tableName = `Mang đi ${code.trim().toUpperCase()}`;
+    } else {
+      const timestamp = new Date().getTime().toString().slice(-4);
+      tableName = `Mang đi #${timestamp}`;
+    }
+  }
+
+  // 👉 Làm sạch tên bàn (bỏ phần “– Bổ sung” hoặc “(Lượt x)” để khớp DB)
+  const cleanTableName = tableName
+    .replace('– Bổ sung', '')
+    .replace(/\(Lượt\s*\d+\)/g, '')
+    .trim();
+
+  const orderData = {
+    items: cart.map(item => ({
+      name: item.name,
+      price: item.price,
+      qty: item.qty,
+      options: item.options
+    })),
+    total,
+    tableName
+  };
+
+  try {
+    // 1️⃣ Lấy danh sách đơn hàng hiện có
+    const resCheck = await fetch('/orders');
+    if (!resCheck.ok) throw new Error('Không thể lấy danh sách đơn hàng.');
+    const allOrders = await resCheck.json();
+
+    // 2️⃣ Tìm bill chính (chưa thanh toán)
+    const mainOrder = allOrders.find(o =>
+      o.tableName.replace(/\(Lượt\s*\d+\)/g, '').trim().toLowerCase() === cleanTableName.toLowerCase() &&
+      o.status !== 'Đã thanh toán' &&
+      !o.tableName.includes('– Bổ sung')
+    );
+
+    // 3️⃣ Kiểm tra xem đã có bill bổ sung chưa
+    const supplementOrder = allOrders.find(o =>
+      o.tableName === `${cleanTableName} – Bổ sung` &&
+      o.status !== 'Đã thanh toán'
+    );
+
+    // 4️⃣ Nếu có bill bổ sung → gộp vào bill đó
+    if (supplementOrder) {
+      const res = await fetch(`/orders/add-items/${encodeURIComponent(supplementOrder.tableName)}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ items: orderData.items })
+      });
+      if (!res.ok) throw new Error(await res.text());
+      alert(`✅ Đã bổ sung thêm món cho ${supplementOrder.tableName}!`);
+    }
+
+    // 5️⃣ Nếu chưa có bổ sung nhưng có bill chính → tạo bill bổ sung mới
+    else if (mainOrder) {
+      const newSupplement = {
+        ...orderData,
+        tableName: `${mainOrder.tableName} – Bổ sung`
+      };
+      const res = await fetch('/orders', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(newSupplement)
+      });
+      if (!res.ok) throw new Error(await res.text());
+      alert(`✅ Đã tạo bill bổ sung cho ${mainOrder.tableName}!`);
+    }
+
+    // 6️⃣ Nếu không có bill nào → tạo bill mới bình thường
+    else {
+      const res = await fetch('/orders', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(orderData)
+      });
+      if (!res.ok) throw new Error(await res.text());
+      alert(`✅ Đã tạo bill mới cho ${tableName}!`);
+    }
+
+    // 7️⃣ Dọn giỏ hàng
+    cart = [];
+    renderCart();
+    document.getElementById('tableName').value = 'Mang đi';
+  } catch (err) {
+    console.error('❌ Lỗi khi gửi đơn:', err);
+    alert('Không thể gửi đơn. Vui lòng kiểm tra kết nối hoặc server.');
+  }
+}
+
+            // *** KẾT THÚC PHẦN SỬA CHỮA ***
+            
+            // ĐÃ XÓA LOGIC GIẢ LẬP GỬI ĐƠN HÀNG TRƯỚC ĐÓ Ở ĐÂY
+
+        // Khởi tạo trang
+        window.onload = () => {
+            renderMenu();
+            renderCart();
+        };
+    </script>
+</body>
+</html>
